@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StoryCanvas AI | Visual Storytelling & Animatic Worktable</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .film-sprockets {
+      background-image: linear-gradient(to right, #1e293b 50%, transparent 50%);
+      background-size: 16px 100%;
+    }
+    .panel-card { transition: all 0.2s ease; }
+    .panel-card:hover { border-color: #818cf8; transform: translateY(-2px); }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen flex flex-col">
+
+  <!-- Header & Global Sequence Guardrails -->
+  <header class="border-b border-slate-800 bg-slate-900 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg bg-violet-600 flex items-center justify-center font-bold text-white shadow-lg shadow-violet-600/30">SC</div>
+      <div>
+        <h1 class="font-semibold text-lg tracking-tight">StoryCanvas AI <span class="text-xs font-normal bg-violet-500/20 text-violet-300 px-2 py-0.5 rounded ml-2">Storyboard & Animatic Pipeline</span></h1>
+        <p class="text-xs text-slate-400">IP-Adapter Character Consistency • Image-to-Video Pre-Viz • NLE Timeline Export</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <button onclick="playAnimatic()" id="play-btn" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2 rounded-lg transition flex items-center gap-1.5">
+        <span>▶ Play Timed Animatic</span>
+      </button>
+      <button onclick="exportManifest()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium px-3.5 py-2 rounded-lg transition">
+        Export NLE / ComfyUI Manifest
+      </button>
+    </div>
+  </header>
+
+  <!-- Sequence Consistency Bar (Locked Creative Guardrails) -->
+  <section class="bg-slate-900/60 border-b border-slate-800 px-6 py-3 grid grid-cols-1 md:grid-cols-4 gap-4 items-center text-xs">
+    <div>
+      <label class="text-slate-400 block mb-1">Sequence ID</label>
+      <input id="seq-title" type="text" value="SEQ_01_ROOFTOP_MEETING" onchange="renderBoard()" class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 font-mono text-slate-200" />
+    </div>
+    <div>
+      <label class="text-slate-400 block mb-1">Approved Visual Lookbook</label>
+      <select id="lookbook-select" onchange="renderBoard()" class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-slate-200">
+        <option value="neo_noir_cinematic">Neo-Noir Anamorphic (2.39:1)</option>
+        <option value="editorial_animatic">Graphic Novel / Color Script (16:9)</option>
+        <option value="commercial_live_action">Commercial Pre-Viz / Natural (16:9)</option>
+      </select>
+    </div>
+    <div>
+      <label class="text-slate-400 block mb-1">Character IP-Adapter Lock (S3 Ref)</label>
+      <input id="char-ref" type="text" value="s3://cast-refs/maya_hero_v2.png" onchange="renderBoard()" class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 font-mono text-violet-300" />
+    </div>
+    <div class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded px-3 py-2">
+      <div>
+        <span class="text-slate-400 block">Total Animatic Runtime</span>
+        <span id="total-runtime" class="text-sm font-bold font-mono text-emerald-400">0.0s (0 Shots)</span>
+      </div>
+      <button onclick="addShot()" class="bg-violet-600 hover:bg-violet-500 text-white px-3 py-1.5 rounded font-medium transition">
+        + Add Shot
+      </button>
+    </div>
+  </section>
+
+  <!-- Live Animatic Screening Stage (Hidden until Play is clicked) -->
+  <section id="animatic-modal" class="hidden bg-black/90 border-b border-violet-500/40 p-6 flex flex-col items-center justify-center">
+    <div class="max-w-3xl w-full bg-slate-900 border border-slate-700 rounded-xl overflow-hidden shadow-2xl">
+      <div class="px-4 py-2 bg-slate-950 border-b border-slate-800 flex justify-between items-center text-xs">
+        <span id="player-header" class="font-mono text-violet-400">PLAYING ANIMATIC...</span>
+        <button onclick="stopAnimatic()" class="text-slate-400 hover:text-white">✕ Close Screening Room</button>
+      </div>
+      <div id="player-frame" class="h-64 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 flex flex-col items-center justify-center p-8 text-center relative">
+        <span id="player-camera-badge" class="absolute top-3 right-3 bg-black/60 border border-slate-700 px-2.5 py-1 rounded text-[11px] font-mono text-amber-300">CAMERA: DOLLY IN</span>
+        <p id="player-visual-desc" class="text-base font-medium text-slate-100 max-w-xl mb-4"></p>
+        <div id="player-subtitle" class="bg-black/75 px-4 py-2 rounded text-sm text-amber-200 italic border border-slate-800"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Storyboard Worktable Grid -->
+  <main class="flex-1 p-6 max-w-7xl w-full mx-auto flex flex-col gap-6">
+    <div id="storyboard-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      <!-- Shot panels injected by JS -->
+    </div>
+
+    <!-- Bottom Technical Telemetry Drawer -->
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Compiled Multi-Modal Pipeline Payload (ComfyUI IP-Adapter + FAL Video + TTS Timing)</span>
+        <span class="text-[11px] font-mono text-emerald-400">Auto-Synced with Worktable</span>
+      </div>
+      <pre id="json-preview" class="bg-slate-950 rounded-lg p-3 text-[11px] font-mono text-violet-300 max-h-48 overflow-auto"></pre>
+    </div>
+  </main>
+
+  <script>
+    // Initial narrative sequence demonstrating visual storytelling beats
+    let shots = [
+      {
+        id: 1,
+        type: "WS",
+        action: "Rain-slicked Tokyo rooftop at dusk, neon billboards glowing in fog, Maya stands near the edge looking over the skyline.",
+        dialogue: "He said the courier would arrive before midnight.",
+        motion: "Crane Down",
+        gradient: "from-indigo-950 via-slate-900 to-cyan-950"
+      },
+      {
+        id: 2,
+        type: "OTS",
+        action: "Over Maya's shoulder as the heavy steel stairwell door swings open, casting a sharp shaft of warm amber light across the concrete.",
+        dialogue: "",
+        motion: "Pan Right",
+        gradient: "from-slate-900 via-amber-950/50 to-slate-900"
+      },
+      {
+        id: 3,
+        type: "MCU",
+        action: "Close on Maya's face, rain droplets on her jacket collar, eyes narrowing as she spots the silver briefcase.",
+        dialogue: "You're late. And you didn't come alone.",
+        motion: "Slow Dolly In",
+        gradient: "from-violet-950 via-slate-900 to-rose-950/60"
+      }
+    ];
+
+    let animaticTimer = null;
+
+    function estimateDuration(dialogue) {
+      const words = dialogue.trim() ? dialogue.trim().split(/\s+/).length : 0;
+      return Math.max(2.5, +(words / 2.5).toFixed(1));
+    }
+
+    function renderBoard() {
+      const grid = document.getElementById("storyboard-grid");
+      grid.innerHTML = "";
+      let totalTime = 0;
+
+      shots.forEach((shot, index) => {
+        const dur = estimateDuration(shot.dialogue);
+        totalTime += dur;
+
+        const card = document.createElement("div");
+        card.className = "panel-card bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex flex-col shadow-lg";
+        card.innerHTML = `
+          <!-- Filmstrip Top Bar -->
+          <div class="h-2 film-sprockets opacity-40"></div>
+          <div class="px-4 py-2.5 bg-slate-950/60 border-b border-slate-800 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold font-mono text-violet-400">SHOT 0${index + 1}</span>
+              <select onchange="updateShot(${index}, 'type', this.value)" class="bg-slate-800 border border-slate-700 rounded px-1.5 py-0.5 text-[11px] font-mono">
+                <option value="WS" ${shot.type === "WS" ? "selected" : ""}>WS (Wide)</option>
+                <option value="MS" ${shot.type === "MS" ? "selected" : ""}>MS (Medium)</option>
+                <option value="MCU" ${shot.type === "MCU" ? "selected" : ""}>MCU (Close-Up)</option>
+                <option value="OTS" ${shot.type === "OTS" ? "selected" : ""}>OTS (Over-Shoulder)</option>
+              </select>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-mono bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded">${dur}s</span>
+              <button onclick="removeShot(${index})" class="text-slate-500 hover:text-rose-400 text-xs" title="Delete Shot">✕</button>
+            </div>
+          </div>
+
+          <!-- Simulated Generated Keyframe Viewport -->
+          <div class="h-36 bg-gradient-to-br ${shot.gradient} p-4 flex flex-col justify-between relative border-b border-slate-800">
+            <div class="flex justify-between items-start">
+              <span class="text-[10px] font-mono bg-black/50 text-slate-300 px-2 py-0.5 rounded border border-white/10">IP-Adapter: Locked</span>
+              <select onchange="updateShot(${index}, 'motion', this.value)" class="bg-black/60 border border-white/15 rounded px-2 py-0.5 text-[10px] font-mono text-amber-300">
+                <option value="Static" ${shot.motion === "Static" ? "selected" : ""}>Cam: Static</option>
+                <option value="Slow Dolly In" ${shot.motion === "Slow Dolly In" ? "selected" : ""}>Cam: Slow Dolly In</option>
+                <option value="Pan Right" ${shot.motion === "Pan Right" ? "selected" : ""}>Cam: Pan Right</option>
+                <option value="Crane Down" ${shot.motion === "Crane Down" ? "selected" : ""}>Cam: Crane Down</option>
+              </select>
+            </div>
+            <p class="text-[11px] text-slate-200/90 line-clamp-3 italic">"${shot.action}"</p>
+          </div>
+
+          <!-- Editable Story & Dialogue Controls -->
+          <div class="p-4 flex-1 flex flex-col gap-3 text-xs">
+            <div>
+              <label class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold block mb-1">Visual Action & Blocking</label>
+              <textarea rows="2" onchange="updateShot(${index}, 'action', this.value)" class="w-full bg-slate-950 border border-slate-800 rounded p-2 text-slate-200 focus:outline-none focus:border-violet-500">${shot.action}</textarea>
+            </div>
+            <div>
+              <label class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold block mb-1">Dialogue / VO Scratch Track</label>
+              <input type="text" value="${shot.dialogue}" onchange="updateShot(${index}, 'dialogue', this.value)" placeholder="(Action beat — no dialogue)" class="w-full bg-slate-950 border border-slate-800 rounded px-2.5 py-1.5 text-amber-200/90 focus:outline-none focus:border-violet-500" />
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+      document.getElementById("total-runtime").innerText = `${totalTime.toFixed(1)}s (${shots.length} Shots)`;
+      updateCompiledManifest(totalTime);
+    }
+
+    function updateShot(index, field, value) {
+      shots[index][field] = value;
+      renderBoard();
+    }
+
+    function addShot() {
+      const gradients = [
+        "from-emerald-950 via-slate-900 to-indigo-950",
+        "from-amber-950/60 via-slate-900 to-purple-950",
+        "from-cyan-950 via-slate-900 to-slate-800"
+      ];
+      shots.push({
+        id: shots.length + 1,
+        type: "MS",
+        action: "New story beat — describe character blocking, lighting, and environment.",
+        dialogue: "Let's move before the perimeter sensors reset.",
+        motion: "Slow Dolly In",
+        gradient: gradients[shots.length % gradients.length]
+      });
+      renderBoard();
+    }
+
+    function removeShot(index) {
+      if (shots.length > 1) {
+        shots.splice(index, 1);
+        renderBoard();
+      }
+    }
+
+    function getManifestObject(totalTime) {
+      return {
+        sequence_title: document.getElementById("seq-title").value,
+        lookbook_preset: document.getElementById("lookbook-select").value,
+        character_ip_adapter_ref: document.getElementById("char-ref").value,
+        total_animatic_runtime_sec: +totalTime.toFixed(1),
+        shots: shots.map((s, idx) => ({
+          shot_code: `SH_0${idx + 1}`,
+          framing: s.type,
+          duration_sec: estimateDuration(s.dialogue),
+          image_prompt: s.action,
+          video_camera_motion: s.motion,
+          tts_voiceover: s.dialogue || null
+        }))
+      };
+    }
+
+    function updateCompiledManifest(totalTime) {
+      document.getElementById("json-preview").innerText = JSON.stringify(getManifestObject(totalTime), null, 2);
+    }
+
+    function playAnimatic() {
+      const modal = document.getElementById("animatic-modal");
+      modal.classList.remove("hidden");
+      let idx = 0;
+
+      function showFrame() {
+        if (idx >= shots.length) {
+          stopAnimatic();
+          return;
+        }
+        const s = shots[idx];
+        const dur = estimateDuration(s.dialogue);
+        document.getElementById("player-header").innerText = `SCREENING: SHOT 0${idx + 1} OF 0${shots.length} (${s.type}) • HOLD ${dur}s`;
+        document.getElementById("player-camera-badge").innerText = `I2V MOTION: ${s.motion.toUpperCase()}`;
+        document.getElementById("player-visual-desc").innerText = s.action;
+        const subBox = document.getElementById("player-subtitle");
+        if (s.dialogue.trim()) {
+          subBox.classList.remove("hidden");
+          subBox.innerText = `"${s.dialogue}"`;
+        } else {
+          subBox.classList.add("hidden");
+        }
+        idx++;
+        animaticTimer = setTimeout(showFrame, dur * 1000);
+      }
+      showFrame();
+    }
+
+    function stopAnimatic() {
+      clearTimeout(animaticTimer);
+      document.getElementById("animatic-modal").classList.add("hidden");
+    }
+
+    function exportManifest() {
+      const total = shots.reduce((acc, s) => acc + estimateDuration(s.dialogue), 0);
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(getManifestObject(total), null, 2));
+      const a = document.createElement("a");
+      a.setAttribute("href", dataStr);
+      a.setAttribute("download", `${document.getElementById("seq-title").value}_animatic_manifest.json`);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    renderBoard();
+  </script>
+</body>
+</html>

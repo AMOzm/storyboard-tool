@@ -1,0 +1,58 @@
+{
+  "10": {
+    "class_type": "CheckpointLoaderSimple",
+    "inputs": { "ckpt_name": "juggernautXL_v9Rundiffusion.safetensors" },
+    "_meta": { "title": "Base Storyboard Checkpoint" }
+  },
+  "11": {
+    "class_type": "LoadImage",
+    "inputs": { "image": "maya_hero_v2.png" },
+    "_meta": { "title": "Character Reference Sheet (S3 Synced)" }
+  },
+  "12": {
+    "class_type": "IPAdapterApply",
+    "inputs": {
+      "weight": 0.78,
+      "noise": 0.15,
+      "weight_type": "style and composition",
+      "model": ["10", 0],
+      "image": ["11", 0]
+    },
+    "_meta": { "title": "Character Identity Lock (IP-Adapter)" }
+  },
+  "15": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": ["10", 1],
+      "text": "{{INJECTED_FRAMING_AND_BEAT_PROMPT}}"
+    },
+    "_meta": { "title": "Shot Framing + Action Conditioning" }
+  },
+  "16": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": ["10", 1],
+      "text": "deformed, inconsistent face, text, watermark, split screen, comic border"
+    },
+    "_meta": { "title": "Continuity Negative Guardrail" }
+  },
+  "20": {
+    "class_type": "KSampler",
+    "inputs": {
+      "seed": 774102,
+      "steps": 28,
+      "cfg": 6.0,
+      "sampler_name": "dpmpp_2m_sde",
+      "scheduler": "karras",
+      "denoise": 1.0,
+      "model": ["12", 0],
+      "positive": ["15", 0],
+      "negative": ["16", 0],
+      "latent_image": ["21", 0]
+    }
+  },
+  "21": {
+    "class_type": "EmptyLatentImage",
+    "inputs": { "width": 1344, "height": 560, "batch_size": 1 }
+  }
+}
